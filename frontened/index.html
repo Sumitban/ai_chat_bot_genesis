@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mental Wellness Chatbot</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .main-container { display: flex; width: 900px; height: 600px; background-color: white; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .sidebar { width: 300px; background-color: #f8f8f8; border-right: 1px solid #ddd; display: flex; flex-direction: column; padding: 10px; border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+        .sidebar-header { text-align: center; padding: 10px; border-bottom: 1px solid #ddd; }
+        #new-chat-btn { background-color: #4CAF50; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; width: 100%; margin-bottom: 10px; }
+        .conversation-list { flex-grow: 1; overflow-y: auto; }
+        .conversation-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; }
+        .conversation-item:hover { background-color: #e9e9e9; }
+        .active-chat { background-color: #e0e0e0; font-weight: bold; }
+        
+        .chat-container { flex-grow: 1; display: flex; flex-direction: column; }
+        .chat-header { background-color: #4CAF50; color: white; padding: 15px; text-align: center; font-size: 1.2em; font-weight: bold; border-top-right-radius: 10px; display: flex; justify-content: space-between; align-items: center;}
+        .chat-header h3 { margin: 0; }
+        #delete-chat-btn { background-color: #f44336; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8em; }
+        
+        .chat-box { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { padding: 10px; border-radius: 10px; max-width: 75%; }
+        .user-message { background-color: #dcf8c6; align-self: flex-end; }
+        .bot-message { background-color: #e5e5ea; align-self: flex-start; }
+        .chat-input { display: flex; padding: 10px; border-top: 1px solid #ddd; }
+        .chat-input input { flex-grow: 1; border: 1px solid #ddd; padding: 10px; border-radius: 20px; outline: none; }
+        .chat-input button { background-color: #4CAF50; color: white; border: none; padding: 10px 15px; margin-left: 10px; border-radius: 20px; cursor: pointer; }
+        .loading-indicator { color: #888; font-style: italic; align-self: flex-start; margin-top: 5px; animation: pulse 1.5s infinite; }
+        #auth-form { padding: 20px; text-align: center; }
+        #auth-form input { display: block; width: 80%; margin: 10px auto; padding: 10px; border-radius: 5px; border: 1px solid #ccc; }
+        #auth-form button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        #auth-form button:first-of-type { background-color: #4CAF50; color: white; }
+        #auth-form button:last-of-type { background-color: #f44336; color: white; }
+        #main-app { display: none; }
+        #persona-selector { padding: 10px; text-align: center; }
+        #logout-btn { margin-top: 10px; background-color: #f44336; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        #emotion-visualizer { font-size: 1.5em; text-align: center; margin-bottom: 10px; height: 30px; }
+        .emotion-joy { color: #FFD700; }
+        .emotion-sadness { color: #1E90FF; }
+        .emotion-anger { color: #FF4500; }
+        .emotion-fear { color: #800080; }
+        .emotion-neutral { color: #A9A9A9; }
+        .emotion-unknown { color: #696969; }
+        @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+    <div id="auth-form">
+        <div class="chat-header">Mental Wellness Bot 🧠</div>
+        <input type="email" id="email-input" placeholder="Email" required>
+        <input type="password" id="password-input" placeholder="Password" required>
+        <button id="login-btn">Log In</button>
+        <button id="signup-btn">Sign Up</button>
+    </div>
+
+    <div class="main-container" id="main-app">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <button id="new-chat-btn">➕ New Chat</button>
+                <button id="logout-btn">Log Out</button>
+            </div>
+            <div class="conversation-list" id="conversation-list"></div>
+            <div id="persona-selector">
+                <label for="persona">Choose Bot Persona:</label>
+                <select id="persona">
+                    <option value="friend">Friend</option>
+                    <option value="guardian">Guardian</option>
+                    <option value="brother">Brother</option>
+                    <option value="therapist">Therapist</option>
+                </select>
+                <button id="set-persona-btn">Set Persona</button>
+            </div>
+        </div>
+        <div class="chat-container">
+            <div class="chat-header">
+                <h3>Your Wellness Chat</h3>
+                <button id="delete-chat-btn">🗑️ Delete Chat</button>
+            </div>
+            <div id="emotion-visualizer"></div>
+            <div class="chat-box" id="chat-box"></div>
+            <form class="chat-input" id="chat-form">
+                <input type="text" id="user-input" placeholder="Type your message..." autocomplete="off">
+                <button type="submit">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const authForm = document.getElementById('auth-form');
+        const loginBtn = document.getElementById('login-btn');
+        const signupBtn = document.getElementById('signup-btn');
+        const emailInput = document.getElementById('email-input');
+        const passwordInput = document.getElementById('password-input');
+        const mainApp = document.getElementById('main-app');
+        const newChatBtn = document.getElementById('new-chat-btn');
+        const conversationList = document.getElementById('conversation-list');
+        const logoutBtn = document.getElementById('logout-btn');
+        const personaSelector = document.getElementById('persona-selector');
+        const personaSelect = document.getElementById('persona');
+        const setPersonaBtn = document.getElementById('set-persona-btn');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatBox = document.getElementById('chat-box');
+        const emotionVisualizer = document.getElementById('emotion-visualizer');
+        const deleteChatBtn = document.getElementById('delete-chat-btn');
+
+        let authToken = null;
+        let currentConversationId = null;
+        const negativeEmotions = ['sadness', 'anger', 'fear'];
+        const emotionEmojis = {
+            'joy': '😊',
+            'sadness': '😢',
+            'anger': '😠',
+            'fear': '😨',
+            'neutral': '😐',
+            'unknown': '❓'
+        };
+        let userMessageHistory = [];
+        let historyIndex = 0;
+
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (historyIndex > 0) {
+                    historyIndex--;
+                    userInput.value = userMessageHistory[historyIndex];
+                }
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (historyIndex < userMessageHistory.length - 1) {
+                    historyIndex++;
+                    userInput.value = userMessageHistory[historyIndex];
+                } else if (historyIndex === userMessageHistory.length - 1) {
+                    historyIndex++;
+                    userInput.value = '';
+                }
+            }
+        });
+
+        const updateEmotionVisualizer = (emotion) => {
+            const emoji = emotionEmojis[emotion.toLowerCase()] || emotionEmojis['unknown'];
+            emotionVisualizer.innerHTML = `Emotional Tone: <span class="emotion-${emotion.toLowerCase()}">${emoji}</span>`;
+        };
+
+        const displayMessage = (message, sender) => {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', `${sender}-message`);
+            messageElement.textContent = message;
+            chatBox.appendChild(messageElement);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        };
+
+        const toggleUI = (isLoggedIn) => {
+            if (isLoggedIn) {
+                authForm.style.display = 'none';
+                mainApp.style.display = 'flex';
+                fetchConversations();
+            } else {
+                authForm.style.display = 'block';
+                mainApp.style.display = 'none';
+                chatBox.innerHTML = '';
+                emotionVisualizer.innerHTML = '';
+                conversationList.innerHTML = '';
+                displayMessage("Please log in or sign up.", "bot");
+            }
+        };
+
+        const handleAuthResponse = async (response) => {
+            if (response.ok) {
+                return await response.json();
+            }
+            const errorData = await response.json();
+            throw new Error(errorData.detail || 'Authentication failed');
+        };
+
+        const fetchConversationsData = async () => {
+            const response = await fetch('http://127.0.0.1:8000/get_conversations', {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            if (!response.ok) {
+                throw new Error('Failed to fetch conversations.');
+            }
+            return await response.json();
+        };
+
+        const fetchConversations = async () => {
+            try {
+                const conversations = await fetchConversationsData();
+                renderConversations(conversations);
+
+                if (conversations.length > 0 && !currentConversationId) {
+                    loadConversation(conversations[0]._id);
+                } else if (conversations.length > 0 && currentConversationId) {
+                    loadConversation(currentConversationId);
+                } else {
+                    startNewChat();
+                }
+            } catch (error) {
+                console.error('Error fetching conversations:', error);
+                displayMessage("Failed to load conversations.", "bot");
+            }
+        };
+
+        const renderConversations = (conversations) => {
+            conversationList.innerHTML = '';
+            conversations.forEach(conv => {
+                const convItem = document.createElement('div');
+                convItem.classList.add('conversation-item');
+                if (conv._id === currentConversationId) {
+                    convItem.classList.add('active-chat');
+                }
+                convItem.textContent = conv.title;
+                convItem.onclick = () => loadConversation(conv._id);
+                conversationList.appendChild(convItem);
+            });
+        };
+
+        const loadConversation = async (convId) => {
+            currentConversationId = convId;
+            const conversations = await fetchConversationsData();
+            renderConversations(conversations);
+            
+            try {
+                const response = await fetch(`http://127.0.0.1:8000/history/${convId}`, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                if (!response.ok) {
+                    throw new Error('Failed to fetch chat history.');
+                }
+                const history = await response.json();
+                chatBox.innerHTML = '';
+                userMessageHistory = [];
+                history.messages.forEach(msg => {
+                    displayMessage(msg.text, msg.sender);
+                    if (msg.sender === 'user') {
+                        userMessageHistory.push(msg.text);
+                    }
+                });
+                historyIndex = userMessageHistory.length;
+                
+                if (history.messages.length === 0) {
+                    // No need to send an initial message here; it's handled by the backend
+                    displayMessage("Start a new conversation by typing a message.", "bot");
+                } else {
+                    displayMessage("Conversation loaded.", "bot");
+                    
+                    const lastBotMessage = history.messages.findLast(msg => msg.sender === 'bot');
+                    if (lastBotMessage && negativeEmotions.includes(lastBotMessage.emotion)) {
+                        sendInitialMessage({ text: "initial_check", emotion: lastBotMessage.emotion });
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching history:', error);
+                displayMessage("Failed to load chat history.", "bot");
+            }
+        };
+
+        const startNewChat = async () => {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/new_chat', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const data = await handleAuthResponse(response);
+                currentConversationId = data.conversation_id;
+                loadConversation(currentConversationId); 
+            } catch (error) {
+                console.error('Error starting new chat:', error);
+                displayMessage("Failed to start a new chat.", "bot");
+            }
+        };
+
+        const sendInitialMessage = async (messageData) => {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ ...messageData, conversation_id: currentConversationId })
+                });
+                const data = await handleAuthResponse(response);
+                displayMessage(data.recommendation, 'bot');
+            } catch (error) {
+                console.error('Initial message check failed:', error);
+            }
+        };
+
+        const deleteCurrentChat = async () => {
+            if (!currentConversationId || !confirm("Are you sure you want to delete this chat? This cannot be undone.")) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`http://127.0.0.1:8000/delete_chat/${currentConversationId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to delete chat.');
+                }
+                
+                displayMessage("Chat deleted successfully.", "bot");
+                currentConversationId = null;
+                fetchConversations();
+            } catch (error) {
+                console.error('Error deleting chat:', error);
+                displayMessage(error.message, "bot");
+            }
+        };
+
+        loginBtn.addEventListener('click', async () => {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            try {
+                const response = await fetch('http://127.0.0.1:8000/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await handleAuthResponse(response);
+                authToken = data.token;
+                localStorage.setItem('authToken', authToken);
+                toggleUI(true);
+            } catch (error) {
+                console.error('Login error:', error);
+                alert(error.message);
+            }
+        });
+
+        signupBtn.addEventListener('click', async () => {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            try {
+                const response = await fetch('http://127.0.0.1:8000/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                await handleAuthResponse(response);
+                alert("Sign-up successful! Please check your email to confirm your account before logging in.");
+            } catch (error) {
+                console.error('Sign-up error:', error);
+                alert(error.message);
+            }
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            authToken = null;
+            currentConversationId = null;
+            localStorage.removeItem('authToken');
+            toggleUI(false);
+        });
+
+        setPersonaBtn.addEventListener('click', async () => {
+            const selectedPersona = personaSelect.value;
+            try {
+                const response = await fetch('http://127.0.0.1:8000/set_persona', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ persona: selectedPersona })
+                });
+                const data = await handleAuthResponse(response);
+                displayMessage(data.message, 'bot');
+            } catch (error) {
+                console.error('Set persona error:', error);
+                displayMessage("Failed to set persona. Please try again.", "bot");
+            }
+        });
+
+        newChatBtn.addEventListener('click', startNewChat);
+        deleteChatBtn.addEventListener('click', deleteCurrentChat);
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message || !authToken || !currentConversationId) return;
+            
+            displayMessage(message, 'user');
+            userInput.value = '';
+            
+            userMessageHistory.push(message);
+            historyIndex = userMessageHistory.length;
+
+            const loadingIndicator = document.createElement('div');
+            loadingIndicator.classList.add('loading-indicator');
+            loadingIndicator.textContent = 'Bot is thinking...';
+            chatBox.appendChild(loadingIndicator);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            const persona = personaSelect.value;
+
+            if (message.toLowerCase().startsWith("remember that") || message.toLowerCase().startsWith("remember my name is")) {
+                try {
+                    const rememberResponse = await fetch('http://127.0.0.1:8000/remember_info', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                        body: JSON.stringify({ text: message })
+                    });
+                    const rememberData = await handleAuthResponse(rememberResponse);
+                    displayMessage(rememberData.message, 'bot');
+                    chatBox.removeChild(loadingIndicator);
+                    return;
+                } catch (error) {
+                    console.error('Error saving memory:', error);
+                    displayMessage("Failed to remember that. Please try again.", "bot");
+                    chatBox.removeChild(loadingIndicator);
+                    return;
+                }
+            }
+            
+            try {
+                const response = await fetch('http://127.0.0.1:8000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                    body: JSON.stringify({ text: message, persona: persona, conversation_id: currentConversationId })
+                });
+                
+                if (response.status === 401) {
+                    throw new Error('Authentication failed. Please log in again.');
+                }
+                
+                const data = await handleAuthResponse(response);
+                chatBox.removeChild(loadingIndicator);
+                displayMessage(data.recommendation, 'bot');
+                if (data.emotion) {
+                    updateEmotionVisualizer(data.emotion);
+                }
+                
+                if (data.new_title) {
+                    fetchConversations();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                chatBox.removeChild(loadingIndicator);
+                displayMessage(error.message, "bot");
+                if (error.message.includes('Authentication')) {
+                    authToken = null;
+                    localStorage.removeItem('authToken');
+                    toggleUI(false);
+                }
+            }
+        });
+        
+        window.addEventListener('load', () => {
+            const storedToken = localStorage.getItem('authToken');
+            if (storedToken) {
+                authToken = storedToken;
+                toggleUI(true);
+            } else {
+                toggleUI(false);
+            }
+        });
+    </script>
+</body>
+</html>
